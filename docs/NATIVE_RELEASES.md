@@ -70,3 +70,25 @@ IDs, even with the same Dockerfiles. A new build must not replace a frozen relea
 
 For an LXC execution host, verify Docker's storage driver, internal-network egress boundary and
 actual container operations before a campaign. Sudo access alone does not prove those capabilities.
+
+## Run without an attached laptop
+
+Run these commands on the Linux server:
+
+```sh
+./bench server-job start task-inventory -- campaign tasks --suite suites/ckb-core-v3
+./bench server-job status task-inventory
+./bench server-job logs task-inventory --lines 100
+```
+
+The system manager owns the process, so it continues after SSH disconnects. Requests and output
+logs remain under `benchmark-output/server-jobs/NAME/`, with private permissions. Each job name
+is single-use to preserve earlier records. Successful units retain their exit status; failed jobs
+are not automatically retried. This avoids blindly restarting a model request or chain workflow.
+
+The same wrapper can launch an explicitly configured campaign or qualification command. Existing
+benchmark authorization and configuration checks still apply. Keep credentials in the server's
+private runtime configuration, not in job arguments.
+
+The server must remain powered on. A server reboot ends a transient job; inspect its retained
+campaign records and use the campaign's resume workflow rather than starting an unrelated retry.

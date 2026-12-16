@@ -855,6 +855,7 @@ Commands:
                      (foreign volumes are never touched); optional wipe benchmark-output/smoke/
   status             PASS/FAIL/SKIP readiness checks
   test [--docker]    Harness tests (pytest; --docker adds container proof)
+  server-job ...     Start or inspect a persistent Linux server job
   release prepare ... Prepare a newly qualified native image release
   images ...         Export, verify, or import exact frozen image bundles
   models              List selectable model profiles
@@ -902,6 +903,7 @@ main() {
     test) cmd_test "$@" ;;
     images) "$PY" -m ckbbench.run.image_bundle "$@" ;;
     release) "$PY" -m scripts.prepare_native_release "$@" ;;
+    server-job) "$PY" -m ckbbench.run.server_job "$@" ;;
     models) cmd_models "$@" ;;
     qualify) cmd_qualify "$@" ;;
     smoke) cmd_smoke "$@" ;;
