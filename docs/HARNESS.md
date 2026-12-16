@@ -512,8 +512,13 @@ refuses URL, model or top-level collisions. The provider reports usage as `input
 `total_tokens`; the harness keeps its long-standing public field names and maps `input`→`prompt_tokens` and
 `output`→`completion_tokens` at exactly one boundary, `_read_usage()` in `agent/ckb_model.py`.
 Sanitized provider qualification evidence keeps the native names so the wire shape is not obscured.
-The Responses conversation is stateless, so the harness sends the complete prepared history on every
-request. It normalizes documented HTTP failures and HTTP-200 Responses documents with
+The harness sends the complete prepared history on every request. Profiles set `store: false` to
+explicitly disable provider-side response storage, or `store: "omitted"` for gateways such as Omni
+that reject that field. Omission leaves storage policy to the gateway; it does not establish a
+no-retention guarantee. This choice changes the profile digest and model variant, and qualification
+checks the same request shape used in production. The harness does not use provider-side response
+IDs to continue conversations in either mode. It normalizes documented HTTP failures and HTTP-200
+Responses documents with
 `status: "failed"` into the same closed error taxonomy. Classification prefers a documented
 top-level `error_type` and uses only allowlisted status/code fallbacks; response text, headers and
 bodies never become telemetry or retry-policy inputs.

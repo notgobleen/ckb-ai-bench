@@ -570,6 +570,19 @@ def test_model_kwargs_carry_the_reviewed_settings_and_no_credential():
     )
 
 
+def test_omitted_storage_is_explicit_and_absent_from_the_request():
+    profile = parse_model_profile({**VALID, "store": "omitted"}, sha256="c" * 64)
+    assert "store" not in profile.model_kwargs()
+    assert "store=omitted" in "\n".join(profile.summary_lines())
+
+
+@pytest.mark.parametrize("value", [True, None, 0, 0.0, "false", "", CANARIES[0]])
+def test_storage_cannot_enable_retention_or_accept_an_ambiguous_value(value):
+    with pytest.raises(ModelProfileError) as exc:
+        parse_model_profile({**VALID, "store": value}, sha256="c" * 64)
+    assert CANARIES[0] not in str(exc.value)
+
+
 def test_the_summary_names_provenance_without_a_credential():
     profile = parse_model_profile(VALID, sha256="b" * 64)
     lines = "\n".join(profile.summary_lines())
