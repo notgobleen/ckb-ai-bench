@@ -138,3 +138,18 @@ def test_rehashed_receipt_still_must_match_release_and_complete_outcomes(prepara
     native.write_freeze(native.freeze(native.load_suite(output), output), output)
     with pytest.raises(SuiteReleaseError, match="qualification evidence"):
         load_suite_release(output)
+
+
+@pytest.mark.parametrize("patch", [
+    {"platform": "linux/x86_64"},
+    {"platform": "windows/amd64"},
+    {"agent_image": "ckbbench-agent:latest"},
+    {"agent_image": "sha256:" + "0" * 64},
+    {"verifier_image": "sha256:" + "1" * 64},
+])
+def test_prepare_refuses_mutable_or_inconsistent_image_identity(preparation, patch):
+    options, calls = preparation
+    with pytest.raises(native.NativeReleaseError):
+        native.prepare_release(**{**options, **patch})
+    assert not calls
+    assert not options["output"].exists()
