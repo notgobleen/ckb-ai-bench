@@ -1,0 +1,72 @@
+# Native benchmark releases
+
+The image platform is an execution pin. New manifests may declare `image_platform` as
+`linux/amd64` or `linux/arm64`. Historical manifests without that field retain ARM64 semantics;
+loading them does not change their freeze or image IDs. The platform is included in a new freeze,
+so results from different native builds cannot share an execution identity.
+
+Use the Docker daemon's architecture, not the operator laptop's architecture. The release
+preparation command normalizes Docker's `x86_64` and `aarch64` names and refuses a different
+requested platform. Both role images must have exact, distinct image IDs, matching platform and
+role labels. Exported bundles enforce the same platform as the selected suite.
+
+## Build candidate images
+
+Build from the reviewed source checkout on the intended execution host:
+
+```sh
+docker build --platform linux/amd64 -f containers/agent.Dockerfile -t ckbbench-agent:amd64-candidate .
+docker build --platform linux/amd64 -f containers/verifier.Dockerfile -t ckbbench-verifier:amd64-candidate .
+docker image inspect --format '{{.Id}}' ckbbench-agent:amd64-candidate
+docker image inspect --format '{{.Id}}' ckbbench-verifier:amd64-candidate
+```
+
+Candidate tags are convenient build outputs, not release pins. Record the exact image IDs printed
+by inspection. Keep build logs outside the released suite. A successful image build is not task
+qualification or evidence that a model passed the benchmark.
+
+## Qualify and freeze a new release
+
+Obtain or author a separate private qualification bundle containing correct reference solutions,
+independently different correct alternates and semantic mutants for the selected tasks. These
+solutions must not be included in a released task or an agent workspace. The current public
+25-task registry deliberately does not contain that bundle.
+
+The output parent must already exist. Use a fresh output directory and a numeric suite version
+higher than the source version. Replace the two image-ID placeholders with real inspection output:
+
+```sh
+./bench release prepare \
+  --source suites/ckb-core-v3 \
+  --output suites/ckb-core-amd64 \
+  --version 7.0.0 \
+  --platform linux/amd64 \
+  --agent-image sha256:AGENT_IMAGE_ID \
+  --verifier-image sha256:VERIFIER_IMAGE_ID \
+  --candidate-root /private/operator/qualification \
+  --scratch-root /private/operator/scratch
+```
+
+This command verifies the source freeze and role images, hashes the private bundle, and qualifies
+all correct and incorrect candidates three times using the existing offline verifier gate. It
+writes a qualification receipt, binds that receipt's digest into the new manifest and creates a
+canonical freeze only after qualification succeeds. Missing candidates, failed qualification,
+source drift or changed candidate bytes leave no published output directory. The source release
+and existing output directories are preserved.
+
+The receipt certifies the executed candidate gate. Independent scientific review, production
+container-boundary validation and authenticated model qualification remain separate requirements.
+No model API requests or TestNet transfers are made by release preparation itself.
+
+## Move the exact artifacts
+
+```sh
+./bench images export --suite suites/ckb-core-amd64 --output /private/operator/amd64-images
+./bench images verify --suite suites/ckb-core-amd64 --bundle /private/operator/amd64-images
+```
+
+Preserve this exported bundle alongside its manifest. Rebuilding later can produce different image
+IDs, even with the same Dockerfiles. A new build must not replace a frozen release's image pins.
+
+For an LXC execution host, verify Docker's storage driver, internal-network egress boundary and
+actual container operations before a campaign. Sudo access alone does not prove those capabilities.
