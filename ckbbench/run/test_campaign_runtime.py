@@ -1070,10 +1070,12 @@ def test_source_observer_recomputes_revision_tree_and_execution_input_drift(
         "ckbbench.run.campaign_runtime.resolve_agent_network",
         lambda: "ckbbench-net-internal",
     )
-    monkeypatch.setattr(
-        "ckbbench.run.campaign_runtime._verify_image",
-        lambda _root, image, *, role: verified.append((role, image)),
-    )
+
+    def verify_image(_root, image, *, role, platform):
+        assert platform == binding.release.suite.pins.resolved_image_platform
+        verified.append((role, image))
+
+    monkeypatch.setattr("ckbbench.run.campaign_runtime._verify_image", verify_image)
     monkeypatch.setattr(
         "ckbbench.run.campaign_runtime._verify_network",
         lambda _root, network: verified.append(("network", network)),

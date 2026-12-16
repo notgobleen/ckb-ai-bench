@@ -91,8 +91,10 @@ an existing suite pin.
 ```
 
 The bundle binds the archive to the suite freeze, exact agent/verifier IDs, role labels and
-`linux/arm64` platform. It refuses mutable repository tags and verifies the archive before import and
-both images after import. The Dockerfiles pin their Rust base manifest and verify the architecture-
+the suite's `image_platform` (`linux/arm64` or `linux/amd64`). Historical releases that omit this
+field retain `linux/arm64`; their freeze bytes remain unchanged. Mixed-platform role images and
+bundles for a different release platform are refused. Mutable repository tags are refused, and the
+archive is verified before import and both images after import. The Dockerfiles pin their Rust base manifest and verify the architecture-
 specific Node archive checksum, but their output is still a new artifact that must be released and
 frozen explicitly.
 
