@@ -1,0 +1,72 @@
+import json
+import os
+from decimal import Decimal
+from types import SimpleNamespace
+
+import pytest
+
+from ckbbench.run.campaign_fleet import run_fleet
+from ckbbench.run.daily_budget import BudgetUnavailable, DailyAllowance
+
+
+def setup(tmp_path, monkeypatch):
+    credential = tmp_path / "credential.json"
+    credential.write_text(json.dumps({"api_base": "https://proxy.example/v1", "api_key": "private-canary"}))
+    monkeypatch.setattr("ckbbench.run.model_profile.load_run_profile",
+                        lambda name: SimpleNamespace(api_base="https://proxy.example/v1"))
+    return {"daily_ceiling_usd": 125, "reserve_usd": 15,
+            "models": [{"profile": name, "qualification": "record.json", "credential_file": str(credential)}
+                       for name in ("one", "two")], "trials_per_task": 3,
+            "task_ids": ["task-01-tip"], "repository_root": str(tmp_path), "suite": "suite"}
+
+
+def test_round_robin_resumes_saved_campaigns_and_waits_across_refill(tmp_path, monkeypatch):
+    plan = setup(tmp_path, monkeypatch)
+    path = tmp_path / "state.json"
+    calls, waits = [], []
+    reads = 0
+
+    def meter(*args):
+        nonlocal reads
+        reads += 1
+        if reads == 1:
+            raise BudgetUnavailable("unavailable")
+        return DailyAllowance(Decimal(4 if reads == 2 else 120), Decimal(1))
+
+    def start(**kwargs):
+        name = kwargs["profile_selection"]
+        calls.append((name, kwargs["campaign_id"], kwargs["task_ids"]))
+        kwargs["on_manifest_ready"](SimpleNamespace(campaign_id="campaign-" + name), None)
+        assert json.loads(path.read_text())["campaigns"][name] == "campaign-" + name
+        assert kwargs["max_batches"] == 1
+        assert os.environ["CKBBENCH_LLM_API_KEY"] == "private-canary"
+        return SimpleNamespace(complete=kwargs["campaign_id"] is not None, envelopes=[])
+
+    monkeypatch.setenv("CKBBENCH_LLM_API_KEY", "original")
+    state = run_fleet(plan, path, start=start, meter=meter, wait=waits.append)
+    assert waits == [300, 300]
+    assert calls == [("one", None, ("task-01-tip",)), ("two", None, ("task-01-tip",)),
+                     ("one", "campaign-one", ()), ("two", "campaign-two", ())]
+    assert state["status"] == "complete"
+    assert "private-canary" not in path.read_text()
+    assert os.environ["CKBBENCH_LLM_API_KEY"] == "original"
+    run_fleet(plan, path, start=lambda **kwargs: pytest.fail("completed run restarted"), meter=meter)
+
+
+def test_infrastructure_failure_stops_without_repeated_paid_attempts(tmp_path, monkeypatch):
+    plan = setup(tmp_path, monkeypatch)
+    path = tmp_path / "state.json"
+
+    def fail(**kwargs):
+        kwargs["on_manifest_ready"](SimpleNamespace(campaign_id="retained"), None)
+        raise RuntimeError("private-canary")
+
+    meter = lambda *args: DailyAllowance(Decimal(120), Decimal(1))
+    state = run_fleet(plan, path, start=fail, meter=meter)
+    assert state["status"] == "operator_required"
+    assert state["campaigns"]["one"] == "retained"
+    assert "private-canary" not in path.read_text()
+    assert run_fleet(plan, path, start=lambda **kwargs: pytest.fail("unsafe retry"), meter=meter) == state
+    plan["trials_per_task"] = 4
+    with pytest.raises(ValueError, match="differs"):
+        run_fleet(plan, path, meter=meter)
