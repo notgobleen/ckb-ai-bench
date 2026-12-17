@@ -1,65 +1,69 @@
 # Native execution verification
 
-Recorded 2026-12-16 for the AMD64 preparation work. This is infrastructure and code-verification
-evidence, not a model benchmark score or a claim that the 25-task suite has completed independent
-qualification.
+Recorded 2026-12-17. Native AMD64 suite `7.0.0` completed task qualification and is frozen. The
+[release record](../releases/ckb-core-amd64-7.0.0) reconstructs the full registry from the existing
+`6.0.0` source without publishing private solutions. All 25 task directory hashes are unchanged.
 
-## Host
+The new freeze is `bc4e3d432b9910e679ef918cb1697183bd544393dc999f87bd77a76a60731a28`.
+Its source freeze remains `1bce0c5ff019997a8227c931360f019b32173f67404897f8559cafed659fd0a7`.
+The historical ARM64 release was preserved. New runs on this host select `suites/ckb-core-amd64`.
 
-The supplied execution host is Ubuntu 26.04.1 in LXC, with two available x86-64 CPUs, 16 GiB RAM
-and approximately 57 GiB free disk before setup. Docker 29.1.3 runs with overlayfs storage and
-cgroup v2. The host harness uses its pinned Python 3.12.8 in a separate virtual environment.
+## Qualification
 
-Mount and user namespaces worked. A Docker container on an internal network had no default route
-and could not reach a public IP directly. The temporary preflight network and container were
-removed. The complete production topology gate subsequently passed all 17 checks, including local DevNet
-preparation, direct RPC, exact toolchain versions, the offline SDK import and blocked direct agent
-egress. Its disposable containers and networks were removed through the ownership ledger.
+The replacement bundle contains 53 candidates: 26 correct candidates and 27 semantic mutants.
+Three complete rounds under the retained production role images produced 78 correct passes and
+81 assertion-backed mutant rejections. A build or infrastructure failure cannot count as a mutant
+rejection. Source and candidate bytes were checked for drift before freezing the release.
 
-## Local checks
+Nine project tasks have Python standard-library reference implementations and distinct alternatives
+using pinned Node SDK codecs and cryptography or separate accounting and selection algorithms.
+The grouped-cell and JavaScript tasks have correct references, distinct alternatives and semantic
+mutants. Four platform-independent RISC-V references and thirteen mutants were reused from the
+public v2 suite; its always-success artifact supplies a further hashlock acceptance mutant.
 
-The complete wired test runner passed 4,097 Python tests with eight skips and two dependency
-deprecation warnings. Its Rust layer accepted four legacy references, rejected 13 legacy mutants
-and compiled all ten current Rust-backed verifiers. Five further focused checks reject mutable,
-zero, mismatched or unsupported native-image inputs. Eleven server-job tests cover manager-owned
-execution, private records, bounded logs, unsafe names and duplicate-job refusal.
+The private bundle digest is `5bdeea1f98a9afa6c4ee83856e9f9c257a7f613bb77ab8ed4a5aebb6d21b7fc9`.
+It remains under the operator checkout's ignored `.private/` directory, outside released tasks and
+agent workspaces. Docker's build-context allowlist also excludes it. Qualification made no model
+API requests or TestNet transfers. This evidence validates the executed grader gate; it is not a
+model score or a claim that external scientific review has finished.
 
-Platform and release tests confirm that the existing 6.0.0 freeze remains unchanged; explicit
-platform changes alter a new freeze; role-platform mismatches fail; and missing or tampered
-qualification evidence is rejected. Native release preparation checks actual daemon architecture,
-qualifies candidates three times, and leaves no output release after failure.
+## Host and images
 
-## Images and qualification
+The supplied host is Ubuntu 26.04.1 in LXC, with two available x86-64 CPUs and 16 GiB RAM. Docker
+29.1.3 uses overlayfs storage and cgroup v2. The host harness has pinned Python 3.12.8.
 
-The native agent image built successfully and passed a non-root, network-disabled check that
-imports the pinned CKB SDK from a fresh workspace. The toolchain records Rust 1.95.0, Node 22.14.0,
-CCC 1.12.5 and the expected RISC-V contract target. The verifier image built successfully after all
-ten hidden suites compiled offline. Both images passed their real non-root toolchain checks.
+Both role images passed their real non-root toolchain checks. The complete production topology
+gate passed all 17 checks, including local DevNet preparation, direct RPC, exact toolchain versions,
+the offline SDK import and blocked direct agent egress. Disposable gate resources were cleaned.
 
-The container gate retained these exact native image identities:
+The qualified role images are:
 
 - Agent: `sha256:28767b57e8289294354631ea12706dcc9e9db18cf792fc1e43440c8dc9c69062`
 - Verifier: `sha256:7a459c80a7aa8aeedbe5013133eb70a12db7624e798ec861b764a4848f64dfe7`
 
-The local `suite-7.0.0` image tags identify retained build outputs; no 7.0.0 task registry has been
-published or frozen. Private image records explicitly mark task qualification as pending. The two images are retained
-in a 1,625,555,649-byte compressed archive with SHA-256
-`98b679f859985940f6f80dc60f98310b3a76814c413f84c83db3df76b51fc148`. The archive and build logs
-remain on the execution host; they contain no model results or private qualification candidates.
+The agent imports the offline SDK from a fresh workspace. Toolchain checks cover Rust 1.95.0,
+Node 22.14.0, CCC 1.12.5 and the RISC-V contract target. The verifier image contains the offline
+build artifacts for all ten current Rust-backed verifiers. The canonical image export was verified
+against the new suite freeze; operator records retain its manifest and exact artifact checksums.
 
-The current suite's private reference/alternate/mutant qualification bundle is unavailable. No
-replacement suite freeze or model score has been published. Use `./bench release prepare` only
-with a real private bundle; a successful image build cannot replace that qualification gate.
+## Provider and harness checks
 
-No paid model generation or TestNet transfer was performed during this work.
+Provider, release preparation, record materialization and persistent-job checks pass locally.
+Materialization refuses tampered documents, a mismatched source identity and existing output,
+and reproduced the exact qualified freeze on a second machine.
+
+The supplied Omni gateway passed three bounded model-qualification probes each for its
+`claude-sonnet-5-5`, `claude-opus-5-5` and `claude-haiku-5-5` aliases. Profiles explicitly omit the
+unsupported response-storage field and identify the gateway's moving aliases; they do not assert
+an independently attested underlying model identity. No scored model campaign has been recorded
+by this preparation work.
 
 ## Unattended execution
 
-A real `server-job` inventory invocation completed under the server's system manager. A separate
-SSH connection observed `Result=success`, `ExecMainStatus=0`, `RemainAfterExit=yes` and `Restart=no`,
-and read the retained task-inventory log. The image archive operation also runs under a separate
-manager-owned service. Neither depends on keeping the operator laptop connected.
+The full qualification ran under the server's system manager and completed with exit status zero.
+Job submission now returns without waiting for a long oneshot operation to finish, avoiding a false
+30-second submission timeout. Image export submission returned in 0.08 seconds and continued under
+a separate managed job. Requests, logs and terminal status remain in private operator records.
 
-Future benchmark jobs must use the same persistent runner or an equivalent supervised service.
-Transient jobs survive SSH disconnects, not server shutdowns. Retained campaign records provide
-the basis for an explicit resume after interruption.
+These jobs survive SSH disconnection. The server must remain powered on. Transient jobs do not
+automatically restart after a server reboot; retained campaign records support an explicit resume.
