@@ -153,3 +153,74 @@ def test_prepare_refuses_mutable_or_inconsistent_image_identity(preparation, pat
         native.prepare_release(**{**options, **patch})
     assert not calls
     assert not options["output"].exists()
+
+
+@pytest.fixture
+def derivative_record(preparation, tmp_path):
+    import shutil
+
+    options, _ = preparation
+    release = native.prepare_release(**options)
+    record = tmp_path / "release-record"
+    record.mkdir()
+    for name in ("manifest.json", "suite.freeze.json", "qualification.receipt.json"):
+        shutil.copyfile(release / name, record / name)
+    return record, options["source"], tmp_path / "materialized"
+
+
+def test_materialize_reproduces_the_qualified_freeze_without_private_candidates(derivative_record):
+    record, source, output = derivative_record
+    result = native.materialize_release(record, source, output)
+    release = load_suite_release(result)
+    assert release.suite.suite_semver == "7.0.0"
+    assert len(release.suite.tasks) == 25
+    assert (output / "suite.freeze.json").read_bytes() == (record / "suite.freeze.json").read_bytes()
+    assert not list(output.rglob("candidate.txt"))
+
+
+@pytest.mark.parametrize("field,value", [("source_freeze_sha256", "a" * 64), ("source_suite_semver", "5.0.0")])
+def test_materialize_refuses_a_record_for_another_source(derivative_record, field, value):
+    record, source, output = derivative_record
+    path = record / "qualification.receipt.json"
+    data = json.loads(path.read_text())
+    data[field] = value
+    path.write_text(json.dumps(data))
+    with pytest.raises(native.NativeReleaseError, match="source freeze"):
+        native.materialize_release(record, source, output)
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("name", ["manifest.json", "suite.freeze.json", "qualification.receipt.json"])
+def test_materialize_rejects_tampered_records_without_leaving_output(derivative_record, name):
+    record, source, output = derivative_record
+    (record / name).write_text("{}")
+    with pytest.raises((native.NativeReleaseError, SuiteReleaseError, ValueError)):
+        native.materialize_release(record, source, output)
+    assert not output.exists()
+
+
+def test_materialize_rejects_private_extras_and_symlinked_records(derivative_record):
+    record, source, output = derivative_record
+    extra = record / "answer.txt"
+    extra.write_text("private input")
+    with pytest.raises(native.NativeReleaseError, match="exactly"):
+        native.materialize_release(record, source, output)
+    extra.unlink()
+    path = record / "manifest.json"
+    contents = path.read_bytes()
+    path.unlink()
+    extra.write_bytes(contents)
+    path.symlink_to(extra)
+    with pytest.raises(native.NativeReleaseError):
+        native.materialize_release(record, source, output)
+    assert not output.exists()
+
+
+def test_materialize_preserves_an_existing_output(derivative_record):
+    record, source, output = derivative_record
+    output.mkdir()
+    marker = output / "keep"
+    marker.write_text("existing release")
+    with pytest.raises(native.NativeReleaseError, match="fresh"):
+        native.materialize_release(record, source, output)
+    assert marker.read_text() == "existing release"

@@ -123,15 +123,67 @@ def prepare_release(
         raise
 
 
+def materialize_release(record: Path, source: Path, output: Path) -> Path:
+    original = load_suite_release(source)
+    assert_release_contains_no_candidates(source)
+    if record.is_symlink() or not record.is_dir():
+        raise NativeReleaseError("release record must be a real directory")
+    names = {"manifest.json", "suite.freeze.json", "qualification.receipt.json"}
+    if {path.name for path in record.iterdir()} != names:
+        raise NativeReleaseError("release record must contain exactly the three release documents")
+    for name in names:
+        path = record / name
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 1 << 20:
+            raise NativeReleaseError("release record documents must be bounded regular files")
+    receipt = json.loads((record / "qualification.receipt.json").read_text())
+    if not isinstance(receipt, dict) or receipt.get("source_freeze_sha256") != original.freeze_sha256 or receipt.get("source_suite_semver") != original.suite.suite_semver:
+        raise NativeReleaseError("release record does not match the source freeze or version")
+    if output.exists() or output.is_symlink():
+        raise NativeReleaseError("release output must be a fresh directory")
+    destination = output.parent.resolve(strict=True) / output.name
+    for protected in (source.resolve(strict=True), record.resolve(strict=True)):
+        if destination == protected or protected in destination.parents or destination in protected.parents:
+            raise NativeReleaseError("release output must not overlap its inputs")
+    created = False
+    try:
+        with tempfile.TemporaryDirectory(prefix=".native-materialize-", dir=destination.parent) as raw:
+            staging = Path(raw) / "suite"
+            staging.mkdir()
+            for task in original.suite.tasks:
+                shutil.copytree(source / task.id, staging / task.id)
+            for name in names:
+                shutil.copyfile(record / name, staging / name)
+            materialized = load_suite_release(staging)
+            if _version(materialized.suite.suite_semver) <= _version(original.suite.suite_semver):
+                raise NativeReleaseError("materialized release must supersede its source version")
+            if [task.id for task in materialized.suite.tasks] != [task.id for task in original.suite.tasks]:
+                raise NativeReleaseError("materialized release must preserve the source tasks")
+            destination.mkdir()
+            created = True
+            shutil.copytree(staging, destination, dirs_exist_ok=True)
+            load_suite_release(destination)
+    except BaseException:
+        if created:
+            shutil.rmtree(destination)
+        raise
+    return destination
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="ckbbench release")
     commands = parser.add_subparsers(dest="command", required=True)
     prepare = commands.add_parser("prepare")
     for option in ("source", "output", "version", "platform", "agent-image", "verifier-image", "candidate-root", "scratch-root"):
         prepare.add_argument("--" + option, required=True)
+    materialize = commands.add_parser("materialize")
+    for option in ("record", "source", "output"):
+        materialize.add_argument("--" + option, required=True)
     args = parser.parse_args(argv)
     try:
-        result = prepare_release(Path(args.source), Path(args.output), version=args.version, platform=args.platform, agent_image=args.agent_image, verifier_image=args.verifier_image, candidate_root=Path(args.candidate_root), scratch_root=Path(args.scratch_root))
+        if args.command == "materialize":
+            result = materialize_release(Path(args.record), Path(args.source), Path(args.output))
+        else:
+            result = prepare_release(Path(args.source), Path(args.output), version=args.version, platform=args.platform, agent_image=args.agent_image, verifier_image=args.verifier_image, candidate_root=Path(args.candidate_root), scratch_root=Path(args.scratch_root))
     except (NativeReleaseError, SuiteReleaseError, ImageBundleError, CandidateValidationError, OSError, ValueError) as error:
         print(f"FAIL: {error}")
         return 1

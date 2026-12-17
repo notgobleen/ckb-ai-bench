@@ -62,6 +62,24 @@ The receipt certifies the executed candidate gate. Independent scientific review
 container-boundary validation and authenticated model qualification remain separate requirements.
 No model API requests or TestNet transfers are made by release preparation itself.
 
+## Publish a derivative release record
+
+For a native release whose task files are unchanged, publish its `manifest.json`, `suite.freeze.json`
+and `qualification.receipt.json` together in a release-record directory. The private candidates
+remain excluded. Reconstruct the full registry from the record and the original frozen source:
+
+```sh
+./bench release materialize \
+  --record releases/ckb-core-amd64-7.0.0 \
+  --source suites/ckb-core-v3 \
+  --output suites/ckb-core-amd64
+```
+
+Materialization checks the source freeze, qualification receipt, newer version, complete task list
+and every task hash before creating output. It makes no network requests and does not rerun
+qualification. Use a release record from a trusted signed commit or release artifact. Select the
+result with `--suite suites/ckb-core-amd64` for new campaigns; older records remain available.
+
 ## Move the exact artifacts
 
 ```sh
