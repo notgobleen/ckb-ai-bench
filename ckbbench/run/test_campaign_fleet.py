@@ -38,9 +38,12 @@ def test_round_robin_resumes_saved_campaigns_and_waits_across_refill(tmp_path, m
         calls.append((name, kwargs["campaign_id"], kwargs["task_ids"]))
         kwargs["on_manifest_ready"](SimpleNamespace(campaign_id="campaign-" + name), None)
         assert json.loads(path.read_text())["campaigns"][name] == "campaign-" + name
-        assert kwargs["max_batches"] == 1
+        assert kwargs["max_pairs"] == 1
         assert os.environ["CKBBENCH_LLM_API_KEY"] == "private-canary"
-        return SimpleNamespace(complete=kwargs["campaign_id"] is not None, envelopes=[])
+        return SimpleNamespace(complete=kwargs["campaign_id"] is not None, envelopes=[
+            SimpleNamespace(result=SimpleNamespace(outcome="pass"),
+                            receipts=[SimpleNamespace(status="complete")])
+        ])
 
     monkeypatch.setenv("CKBBENCH_LLM_API_KEY", "original")
     state = run_fleet(plan, path, start=start, meter=meter, wait=waits.append)
@@ -90,3 +93,26 @@ def test_separate_billing_key_never_reaches_generation(tmp_path, monkeypatch):
         return SimpleNamespace(complete=True, envelopes=[])
 
     assert run_fleet(plan, tmp_path / "state.json", start=start, meter=meter)["status"] == "complete"
+
+
+def test_allowance_is_rechecked_after_preparation_before_reserving_a_pair(tmp_path, monkeypatch):
+    plan = setup(tmp_path, monkeypatch)
+    plan["models"] = plan["models"][:1]
+    waits, calls = [], []
+    reads = 0
+
+    def meter(*args):
+        nonlocal reads
+        reads += 1
+        return DailyAllowance(Decimal(4 if reads == 2 else 120), Decimal(1))
+
+    def start(**kwargs):
+        calls.append(kwargs["campaign_id"])
+        kwargs["on_manifest_ready"](SimpleNamespace(campaign_id="retained"), None)
+        ready = kwargs["before_pair"]()
+        return SimpleNamespace(complete=ready, envelopes=[])
+
+    state = run_fleet(plan, tmp_path / "state.json", start=start, meter=meter, wait=waits.append)
+    assert state["status"] == "complete"
+    assert waits == [300]
+    assert calls == [None, "retained"]

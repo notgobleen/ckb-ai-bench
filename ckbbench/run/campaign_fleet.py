@@ -82,6 +82,16 @@ def run_fleet(plan: dict, state_path: Path, *, start=start_campaign, meter=read_
             state["campaigns"][name] = manifest.campaign_id
             save_state(state_path, state)
 
+        def budget_ready():
+            try:
+                latest = meter(billing["api_base"], billing["api_key"], ceiling)
+                state["remaining_usd"] = str(latest.remaining)
+                state["status"] = "running" if latest.remaining >= required else "quota_wait"
+            except BudgetUnavailable:
+                state["status"] = "meter_wait"
+            save_state(state_path, state)
+            return state["status"] == "running"
+
         campaign_id = state["campaigns"].get(name)
         previous_key = os.environ.get("CKBBENCH_LLM_API_KEY")
         previous_docker = os.environ.get("CKBBENCH_DOCKER")
@@ -94,7 +104,7 @@ def run_fleet(plan: dict, state_path: Path, *, start=start_campaign, meter=read_
                 task_ids=() if campaign_id else tuple(plan["task_ids"]),
                 repository_root=plan["repository_root"], suite=plan["suite"],
                 model_qualification=entry["qualification"], authorized_by_user=True,
-                max_batches=1, on_manifest_ready=checkpoint,
+                max_pairs=1, before_pair=budget_ready, on_manifest_ready=checkpoint,
             )
         except Exception:
             state.update(status="operator_required", reason="campaign_start_failed")
@@ -112,6 +122,9 @@ def run_fleet(plan: dict, state_path: Path, *, start=start_campaign, meter=read_
             state.update(status="operator_required", reason="infrastructure_failure")
             save_state(state_path, state)
             return state
+        if not result.envelopes and not result.complete:
+            wait(300)
+            continue
         try:
             after = meter(billing["api_base"], billing["api_key"], ceiling)
             spent = max(Decimal(0), after.key_total - allowance.key_total)

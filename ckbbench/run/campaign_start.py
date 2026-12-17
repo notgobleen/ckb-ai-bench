@@ -246,9 +246,13 @@ def start_campaign(
     on_manifest_ready: Callable[[CampaignManifest, Path], None] | None = None,
     before_batch: Callable[[], bool] | None = None,
     max_batches: int | None = None,
+    max_pairs: int | None = None,
+    before_pair: Callable[[], bool] | None = None,
 ) -> CampaignStartResult:
     if max_batches is not None and (type(max_batches) is not int or max_batches < 1):
         raise CampaignStartError("maximum batches must be a positive integer")
+    if max_pairs is not None and (type(max_pairs) is not int or max_pairs < 1):
+        raise CampaignStartError("maximum pairs must be a positive integer")
     if not authorized_by_user:
         raise CampaignStartError("campaign start needs explicit live authorization")
     if os.getenv("CKBBENCH_DOCKER") != "1":
@@ -404,7 +408,10 @@ def start_campaign(
         if current is not None and current.slot.batch_id == batch.batch_id:
             if before_batch is not None and not before_batch():
                 break
-        produced = operator.run_batch(batch.batch_id)
+        pair_controls = {} if max_pairs is None and before_pair is None else {
+            "max_pairs": max_pairs, "before_pair": before_pair,
+        }
+        produced = operator.run_batch(batch.batch_id, **pair_controls)
         envelopes.extend(produced)
         progress = inspect_campaign(manifest, store)
         if (

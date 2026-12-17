@@ -1,4 +1,4 @@
-A fleet runs fixed model campaigns in round-robin order, one paired batch at a time. Each campaign retains its original task selection, trial count, source identity and attempt records. Budget waits happen between batches, outside scored task timers.
+A fleet runs fixed model campaigns in round-robin order, one B/C trial pair at a time. Frozen model batches may contain many pairs; execution yields inside those batches after both arms of one trial finish. Each campaign retains its original task selection, trial count, source identity and attempt records. Budget waits happen between pairs, outside scored task timers. Allowance is checked again after runtime preparation and signer provisioning, before the pair reserves its first attempt.
 
 Run `python -m ckbbench.run.campaign_fleet --plan /private/fleet.json --state /private/state.json --authorized-by-user` under a persistent service. The service must use the qualified repository environment and a working directory containing the frozen release. Keep the repository revision unchanged during execution. Enable the service at boot to resume after a server restart.
 
