@@ -151,6 +151,7 @@ class ModelProfile:
             "num_retries": self.litellm_num_retries,
             "timeout": self.provider_request_timeout_seconds,
             "stream": False,
+            "tool_choice": "required",
             # Deliberately NO max_output_tokens: a per-turn ceiling would truncate a real coding
             # turn. The controlled probe carries one because it is a single compatibility request.
         }

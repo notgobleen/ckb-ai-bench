@@ -1311,7 +1311,8 @@ def _sends_nothing(mutate):
 @pytest.mark.parametrize("mutate,reason", [
     (lambda p: p.update(stream_options={"include_usage": True}), "reviewed top-level keys"),
     (lambda p: p.update(user="ckbbench"), "reviewed top-level keys"),
-    (lambda p: p.update(tool_choice="required"), "reviewed top-level keys"),
+    (lambda p: p.update(tool_choice="auto"), "tool_choice"),
+    (lambda p: p.pop("tool_choice"), "tool_choice"),
     (lambda p: p.pop("max_output_tokens"), "max_output_tokens"),
 ])
 def test_a_payload_with_the_wrong_top_level_keys_reaches_no_send(mutate, reason):

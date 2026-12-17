@@ -77,7 +77,7 @@ EXPECTED_TOOL = "bash"
 # The protocol owns these request fields. Profile extensions are checked separately, and changing
 # an API key or base URL cannot alter them.
 BASE_PAYLOAD_KEYS: tuple[str, ...] = (
-    "model", "input", "tools", "stream", "max_output_tokens",
+    "model", "input", "tools", "stream", "max_output_tokens", "tool_choice",
 )
 # Responses reports usage under its own names. Local evidence keeps them so the wire shape is not
 # obscured; the harness's public prompt/completion names are mapped once, in the usage ledger.
@@ -437,6 +437,7 @@ def completion_payload(profile: ModelProfile) -> dict[str, Any]:
         "input": [{"role": "user", "content": PROBE_INSTRUCTION}],
         "tools": [canonical_bash_tool()],
         "stream": False,
+        "tool_choice": "required",
         "max_output_tokens": MAX_COMPLETION_TOKENS,
     }
     if profile.store is False:
@@ -469,7 +470,7 @@ def validate_completion_payload(payload: Any, *, profile: ModelProfile) -> dict[
         raise ProbeError(
             f"the completion payload must set temperature to {profile.temperature!r}"
         )
-    for field_name, expected in (("stream", False),
+    for field_name, expected in (("stream", False), ("tool_choice", "required"),
                                  *extension_fields.items(),
                                  ("max_output_tokens", MAX_COMPLETION_TOKENS)):
         value = payload.get(field_name)

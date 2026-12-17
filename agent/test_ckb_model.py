@@ -981,6 +981,7 @@ def test_the_production_timeout_reaches_litellm_responses(monkeypatch):
     model._query([{"role": "user", "content": "x"}])
 
     assert seen["timeout"] == 300
+    assert seen["tool_choice"] == "required"
     assert seen["model"] == profile.litellm_model_name == "openai/gpt-5.6-luna"
     assert seen["client"] is model._response_client
     assert seen["temperature"] == model.config.model_kwargs["temperature"] == 0
