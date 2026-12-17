@@ -70,3 +70,23 @@ def test_infrastructure_failure_stops_without_repeated_paid_attempts(tmp_path, m
     plan["trials_per_task"] = 4
     with pytest.raises(ValueError, match="differs"):
         run_fleet(plan, path, meter=meter)
+
+
+def test_separate_billing_key_never_reaches_generation(tmp_path, monkeypatch):
+    plan = setup(tmp_path, monkeypatch)
+    billing = tmp_path / "billing.json"
+    billing.write_text(json.dumps({"api_base": "https://billing.example/v1", "api_key": "billing-canary"}))
+    for entry in plan["models"]:
+        entry["billing_credential_file"] = str(billing)
+
+    def meter(api_base, api_key, ceiling):
+        assert api_base == "https://billing.example/v1"
+        assert api_key == "billing-canary"
+        return DailyAllowance(Decimal(120), Decimal(1))
+
+    def start(**kwargs):
+        assert os.environ["CKBBENCH_LLM_API_KEY"] == "private-canary"
+        kwargs["on_manifest_ready"](SimpleNamespace(campaign_id=kwargs["profile_selection"]), None)
+        return SimpleNamespace(complete=True, envelopes=[])
+
+    assert run_fleet(plan, tmp_path / "state.json", start=start, meter=meter)["status"] == "complete"

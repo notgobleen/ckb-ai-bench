@@ -61,9 +61,10 @@ def run_fleet(plan: dict, state_path: Path, *, start=start_campaign, meter=read_
             state["cursor"] = (index + 1) % len(entries)
             continue
         credential = json.loads(Path(entry["credential_file"]).read_text())
+        billing = json.loads(Path(entry.get("billing_credential_file", entry["credential_file"])).read_text())
         allowance = None
         try:
-            allowance = meter(credential["api_base"], credential["api_key"], ceiling)
+            allowance = meter(billing["api_base"], billing["api_key"], ceiling)
         except BudgetUnavailable:
             state["status"] = "meter_wait"
         required = max(reserve, min(ceiling - Decimal(5),
@@ -112,7 +113,7 @@ def run_fleet(plan: dict, state_path: Path, *, start=start_campaign, meter=read_
             save_state(state_path, state)
             return state
         try:
-            after = meter(credential["api_base"], credential["api_key"], ceiling)
+            after = meter(billing["api_base"], billing["api_key"], ceiling)
             spent = max(Decimal(0), after.key_total - allowance.key_total)
             state["largest_batch_usd"] = str(max(dollars(state["largest_batch_usd"]), spent))
             state["remaining_usd"] = str(after.remaining)
