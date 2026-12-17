@@ -30,7 +30,11 @@ qualification or evidence that a model passed the benchmark.
 Obtain or author a separate private qualification bundle containing correct reference solutions,
 independently different correct alternates and semantic mutants for the selected tasks. These
 solutions must not be included in a released task or an agent workspace. The current public
-25-task registry deliberately does not contain that bundle.
+25-task registry deliberately does not contain that bundle. A checkout-local bundle may live under
+`.private/` when that directory is excluded through `.git/info/exclude` and contains no tracked
+files. Scratch work may also use an ignored `benchmark-output/` directory. These directories stay
+outside the released suite and agent workspaces. A new qualified release can be added alongside
+the historical release and selected explicitly for subsequent campaigns.
 
 The output parent must already exist. Use a fresh output directory and a numeric suite version
 higher than the source version. Replace the two image-ID placeholders with real inspection output:
