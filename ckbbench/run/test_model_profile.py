@@ -389,6 +389,12 @@ def test_a_missing_key_fails():
         parse_model_profile(doc, sha256="a" * 64)
 
 
+def test_request_extensions_cannot_make_tool_calls_optional():
+    with pytest.raises(ModelProfileError, match="request-owned"):
+        parse_model_profile({**VALID, "request_body_extensions": {"tool_choice": "auto"}},
+                            sha256="a" * 64)
+
+
 def test_a_missing_provider_timeout_fails():
     doc = {k: v for k, v in VALID.items() if k != "provider_request_timeout_seconds"}
     with pytest.raises(ModelProfileError, match="needs exactly"):

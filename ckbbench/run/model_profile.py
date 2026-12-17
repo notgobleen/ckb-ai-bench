@@ -300,7 +300,7 @@ THINKING_LEVELS = REASONING_EFFORTS | frozenset({
 _EXTENSION_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]*$")
 _REQUEST_OWNED_KEYS = frozenset({
     "api_key", "extra_body", "input", "max_output_tokens", "model", "reasoning", "store",
-    "stream", "temperature", "tools", "truncation",
+    "stream", "temperature", "tool_choice", "tools", "truncation",
 })
 MAX_EXTENSION_BYTES = 4096
 MAX_EXTENSION_DEPTH = 4
