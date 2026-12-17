@@ -42,7 +42,7 @@ def start_job(root: Path, name: str, arguments: list[str], *, run=subprocess.run
     (directory / "request.json").write_text(json.dumps(receipt, indent=2) + "\n")
     (directory / "request.json").chmod(0o600)
     command = [
-        "sudo", "-n", "systemd-run", "--quiet", f"--unit={unit}",
+        "sudo", "-n", "systemd-run", "--quiet", "--no-block", f"--unit={unit}",
         f"--uid={os.getuid()}", f"--gid={os.getgid()}",
         f"--working-directory={root}", "--property=Type=oneshot",
         "--property=RemainAfterExit=yes", "--property=Restart=no",

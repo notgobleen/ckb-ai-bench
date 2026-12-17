@@ -18,6 +18,8 @@ def test_job_is_owned_by_systemd_and_never_automatically_retried(checkout):
 
     def run(command, **kwargs):
         calls.append(command)
+        if "--no-block" not in command:
+            raise subprocess.TimeoutExpired(command, 30)
         return subprocess.CompletedProcess(command, 0, "", "")
 
     record = start_job(checkout, "inventory", ["campaign", "tasks", "--suite", "suites/ckb-core-v3"], run=run)
