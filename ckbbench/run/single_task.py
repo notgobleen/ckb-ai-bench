@@ -758,7 +758,7 @@ def execute_single_task(
                 raise TimeoutError
         except Exception as exc:
             try:
-                store_diagnostic = store.root / intent.attempt_id / "setup-diagnostic.json"
+                store_diagnostic = store.root.parent / "setup-diagnostics" / f"{intent.attempt_id}.json"
                 store_diagnostic.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                 store_diagnostic.write_text(
                     json.dumps({"exception_type": type(exc).__name__}, sort_keys=True)
