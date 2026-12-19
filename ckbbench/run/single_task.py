@@ -758,6 +758,11 @@ def execute_single_task(
                 raise TimeoutError
         except Exception as exc:
             try:
+                store_diagnostic = store.root / intent.attempt_id / "setup-diagnostic.json"
+                store_diagnostic.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                store_diagnostic.write_text(
+                    json.dumps({"exception_type": type(exc).__name__}, sort_keys=True)
+                )
                 diagnostic_path = getattr(getattr(backend, "material", None), "private_dir", None)
                 if diagnostic_path is not None:
                     diagnostic_path.mkdir(mode=0o700, parents=True, exist_ok=True)
