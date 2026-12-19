@@ -74,6 +74,25 @@ def test_key_holder_script_compares_lock_fields_instead_of_json_key_order():
     assert "tx_hash: signed.hash()" in _KEY_HOLDER_SCRIPT
 
 
+def test_agent_outputs_are_exported_from_owned_build_volumes_before_teardown(tmp_path, monkeypatch):
+    runtime = object.__new__(ProductionTaskBackend)
+    runtime.material = SimpleNamespace(workspace=tmp_path / "workspace")
+    calls = []
+
+    def run(argv, **kwargs):
+        calls.append(argv)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr("ckbbench.run.campaign_runtime.subprocess.run", run)
+    runtime.export_agent_outputs(SimpleNamespace(env=SimpleNamespace(container_id="owned")))
+    assert calls == [
+        ["docker", "cp", f"owned:{(tmp_path / 'workspace').resolve()}/build/.",
+         str((tmp_path / 'workspace').resolve() / "build")],
+        ["docker", "cp", f"owned:{(tmp_path / 'workspace').resolve()}/target/.",
+         str((tmp_path / 'workspace').resolve() / "target")],
+    ]
+
+
 def _runtime(tmp_path: Path):
     release = _release(tmp_path)
     control = _surface("B")

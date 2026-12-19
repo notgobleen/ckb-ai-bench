@@ -2028,7 +2028,29 @@ class ProductionTaskBackend(SingleTaskBackend):
         _require_time(timeout_seconds)
         if agent is not self._agent:
             raise CampaignRuntimeError("attempt cannot stop a foreign agent")
+        self.export_agent_outputs(agent)
         stop_agent_checked(agent)
+
+    def export_agent_outputs(self, agent: object) -> None:
+        env = getattr(agent, "env", None)
+        container_id = getattr(env, "container_id", None)
+        if not isinstance(container_id, str) or not container_id:
+            raise CampaignRuntimeError("attempt cannot export outputs from an unowned agent")
+        workspace = self.material.workspace.resolve()
+        for name in ("build", "target"):
+            destination = workspace / name
+            destination.mkdir(mode=0o755, parents=True, exist_ok=True)
+            try:
+                result = subprocess.run(
+                    ["docker", "cp", f"{container_id}:{workspace}/{name}/.", str(destination)],
+                    capture_output=True,
+                    timeout=120,
+                    check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                raise CampaignRuntimeError("agent artifact export could not complete") from None
+            if result.returncode != 0:
+                raise CampaignRuntimeError("agent artifact export failed")
 
     def grade(
         self,
