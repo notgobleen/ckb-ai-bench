@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 import re
 import stat
@@ -756,6 +757,15 @@ def execute_single_task(
             if deadlines is not None and setup_seconds > deadlines.setup_seconds:
                 raise TimeoutError
         except Exception as exc:
+            try:
+                diagnostic_path = getattr(getattr(backend, "material", None), "private_dir", None)
+                if diagnostic_path is not None:
+                    diagnostic_path.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    (diagnostic_path / "setup-diagnostic.json").write_text(
+                        json.dumps({"exception_type": type(exc).__name__}, sort_keys=True)
+                    )
+            except Exception:
+                pass
             if isinstance(exc, TimeoutError):
                 setup_failure_category = "deadline-exceeded"
             setup_seconds = (
